@@ -794,7 +794,7 @@ struct SpectralDissectorRWidget : ModuleWidget {
 };
 
 
-Model* modelSpectralDissectorR = createModel<SpectralDissectorRModule, SpectralDissectorRWidget>("SpectralDissectorR");
+Model* modelSpectralDissectorR = createModel<SpectralDissectorRModule, SpectralDissectorRWidget>("SpectralDissectorEXP");
 
 
 void init(Plugin* p) {

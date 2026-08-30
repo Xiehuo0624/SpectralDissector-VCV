@@ -22,8 +22,8 @@
       ]
     },
     {
-      "slug": "SpectralDissectorR",
-      "name": "Spectral Dissector R",
+      "slug": "SpectralDissectorEXP",
+      "name": "Spectral Dissector EXP",
       "description": "Right-channel breakout expander for Spectral Dissector: 1 mono R input plus 12 mono outputs (Dry R, Band 1-10 R, Mix R). Audio only.",
       "tags": [
         "Expander",

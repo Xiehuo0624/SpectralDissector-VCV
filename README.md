@@ -19,9 +19,9 @@ A real-time 10-band spectral dissector: 4096-point STFT by default (Hann, hop 10
 - Dark and light panels: right-click the module and toggle **Panel theme → Use dark panels**. The setting is per-module and saved with the patch; it does not change Rack's global panel theme.
 - FFT window size: right-click the module (or the analyzer) and choose **FFT window size → 1024 / 2048 / 4096 / 8192**. Default is 4096 (original 26.08.13 behavior). The choice is saved with the patch.
 
-## Spectral Dissector R (right-channel expander)
+## Spectral Dissector EXP (right-channel expander)
 
-Place **Spectral Dissector R** directly to the right of Spectral Dissector; the two modules link automatically.
+Place **Spectral Dissector EXP** directly to the right of Spectral Dissector; the two modules link automatically.
 
 - **IN R** — mono audio input for the right channel. When connected, it overrides `ch1` of the main module's poly audio input. When unconnected, the main module keeps its normal input semantics (poly `ch1`, or mono `R = L`).
 - **Main outputs become mono when the expander is attached**: all 12 main outputs (Dry / B1–B10 / Mix) output **ch0 (L) only**. The right channel moves to the expander.

@@ -2,7 +2,8 @@
 
 ## 2.1.1 — 2026-08-21
 
-- While **Spectral Dissector R** is attached, the main module's 12 outputs now switch to mono `ch0` (L-only) and the right channel is routed to the expander; removing the expander restores the normal 2ch poly outputs. This avoids accidental L+R downmixing in mono destinations that sum poly channels.
+- Renamed the expander module from **Spectral Dissector R** to **Spectral Dissector EXP** (slug: `SpectralDissectorEXP`).
+- While **Spectral Dissector EXP** is attached, the main module's 12 outputs now switch to mono `ch0` (L-only) and the right channel is routed to the expander; removing the expander restores the normal 2ch poly outputs. This avoids accidental L+R downmixing in mono destinations that sum poly channels.
 
 ## 2.1.0 — 2026-08-21
 
