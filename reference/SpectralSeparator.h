@@ -73,7 +73,8 @@ private:
 
     std::vector<float> dryDelayL, dryDelayR;
     int dryDelayIdx = 0;
-    static constexpr int kDryDelay = kFFTSize;
+    // 2026-09-13 (docs/15): Dry 与湿路逐样本对齐 ⇒ kDryDelay = N−1
+    static constexpr int kDryDelay = kFFTSize - 1;
 
     std::vector<float> tmpL, tmpR;
     double sampleRate_ = 44100.0;

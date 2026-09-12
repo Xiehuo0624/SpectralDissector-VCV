@@ -1,4 +1,4 @@
-// MaskGen.cpp — gen~[main] 逐 bin 实现（26.08.13）
+// MaskGen.cpp — gen~[main] 逐 bin 实现（26.09.12 修正版）
 #include "MaskGen.h"
 #include <cmath>
 #include <algorithm>
@@ -28,7 +28,7 @@ void MaskGen::reset()
 }
 
 void MaskGen::processBin(float magHarmRaw, float envRaw, int binIdx, const Params& p,
-                         float outMasks[9])
+                         float percMaskRaw, float outMasks[9])
 {
     MaskState& st = states[binIdx];
 
@@ -80,6 +80,12 @@ void MaskGen::processBin(float magHarmRaw, float envRaw, int binIdx, const Param
 
     // Out 9: 纯粹的降噪拦截杂声
     outMasks[8] = 1.0f - denoise_gate_smooth;
+
+    // ★26.09.12 修正: Band1..9 扣除 Perc（harm_mask = 1 − clamp(perc,0,1)）
+    //   ⇒ Σ out1..9 = harm_mask; + perc_mask = 1（逐 bin）
+    const float harm_mask = 1.0f - clamp01(percMaskRaw);
+    for (int b = 0; b < 9; ++b)
+        outMasks[b] *= harm_mask;
 }
 
 } // namespace sd

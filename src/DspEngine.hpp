@@ -18,7 +18,8 @@
 //   step 0..12 : Analysis 13 子任务（加窗拷贝 + rfft + 幅值/相位提取）
 //   step 13..21: HpssCore 逐 bin（mag_raw = 0.5*(magL+magR)）
 //   step 22..41: Cepstrum 20 子任务（建谱/irfft/scale+lifter/rfft/env）
-//   step 42..50: MaskGen 逐 bin → 掩膜 out1..9
+//   step 42..50: MaskGen 逐 bin → 掩膜 out1..9（26.09.12: × harm_mask
+//                扣除 Perc, 见 docs/13）
 //   step 51..90: Synth×10, 每 band 4 子任务（buildSpectrum L+R /
 //                irfft L / irfft R / windowAccum L+R）
 //   step 91    : 每 band pull 1024 样本 → 2N fifo（帧收尾）
@@ -28,7 +29,8 @@
 //   模块输出流 = golden 输出流整体延迟 kScheduleLatency=91 样本
 //   （含 gate 淡入淡出斜率、band 开关响应、dry 通路 —— 全通道统一,
 //   对拍以 --shift 91 逐样本对齐, docs/06 §6）:
-//   dry: 延迟 kDryDelay+kScheduleLatency 样本 × dry 增益（增益同样延迟 91）
+//   dry: 延迟 (N−1)+kScheduleLatency 样本 × dry 增益（增益同样延迟 91）
+//        —— 2026-09-13 起与 band/Mix 通路逐样本对齐（4186 @4096, docs/15）
 //   band: fifo 出样 × OutputGate（100ms 线性淡入淡出, 目标延迟 91 样本）
 // ============================================================
 #pragma once
@@ -91,7 +93,7 @@ public:
     const float* getHarmRaw() const { return harmRaw_.data(); }
     const float* getPercMask() const { return percMask_.data(); }
     const float* getEnv()     const { return cepstrum_.getEnv(); }
-    const float* getBandMask(int b) const { return masks_[b].data(); }   // b=0..8 → Band1..9
+    const float* getBandMask(int b) const { return masks_[b].data(); }   // b=0..8 → Band1..9（26.09.12: 已扣 Perc）
 
     // ---- P5.2 (D11) 频谱分析仪共享缓冲 ----
     // 音频线程在 MaskGen 步把 masks[b][k]×|X[k]|（|X| = 0.5(magL+magR),
@@ -152,8 +154,9 @@ private:
     std::array<float, kMaxScheduleLatency> dryGainDelay_{};
     int   dryGainDelayIdx_ = 0;
 
-    // Dry 通路: golden kDryDelay=N（对齐其湿路 N−1）; 插件湿路
-    // = golden+latency ⇒ dry 延迟 N+latency 保持与湿路相同的 1 样本相对关系
+    // Dry 通路: 2026-09-13 起 golden kDryDelay=N−1（= 其湿路 N−1），插件湿路
+    // = golden+latency ⇒ dry 延迟 (N−1)+latency = 4186, 与 band/Mix **逐样本一致**
+    // （旧版 N+latency=4187 的 1 采样差已按用户决定取消; 依据 docs/15）
     std::vector<float> dryDelayL_, dryDelayR_;
     int dryDelayIdx_ = 0;
 

@@ -40,7 +40,7 @@ static bool hasNaN(const float* p, int n) {
     return false;
 }
 
-// 能量守恒 + deno_th==0 特例单元检查（作用于 MaskGen 级）
+// 能量守恒 + deno_th==0 特例单元检查（作用于 MaskGen 级; 26.09.12 口径）
 static int checkInvariants()
 {
     Radix2FFT fft(kFFTSize);
@@ -67,24 +67,28 @@ static int checkInvariants()
     bool gateOneOk = true;
     for (int frame = 0; frame < 2000; ++frame) {
         for (int k = 0; k < kNumBins; ++k) {
+            // 26.09.12: perc 掩膜逐 bin 取值不同, 验证扣除关系
+            const float perc = (k % 5 == 0) ? 0.900f : ((k % 3 == 0) ? 0.350f : 0.0f);
             float masks[9];
-            mg.processBin(mag[k], env[k], k, p, masks);
+            mg.processBin(mag[k], env[k], k, p, perc, masks);
             float sum18 = 0.0f;
             for (int b = 0; b < 8; ++b) sum18 += masks[b];
-            // 能量守恒: Σ Band1..8 = gate; Band9 = 1 - gate  ⇒ Σ 1..9 = 1
+            // 26.09.12 能量守恒: Σ Band1..8 = gate·harm; Band9 = (1−gate)·harm
+            //   ⇒ Σ mask1..9 = harm = 1 − perc ⇒ Σ mask1..9 + perc = 1
             float sum19 = sum18 + masks[8];
-            float err = std::abs(sum19 - 1.0f);
+            float err = std::abs(sum19 + perc - 1.0f);
             if (err > maxSumErr) maxSumErr = err;
-            // deno_th==0: gate_smooth 应收敛到 1 → Band9 → 0, Σ1..8 → 1
+            // deno_th==0: gate_smooth 应收敛到 1 → Band9 → 0, Σ1..8 → harm
             if (frame > 100) {
+                const float harm = 1.0f - perc;
                 if (masks[8] > 1e-3f) gateOneOk = false;
-                if (std::abs(sum18 - 1.0f) > 1e-3f) gateOneOk = false;
+                if (std::abs(sum18 - harm) > 1e-3f) gateOneOk = false;
             }
         }
     }
-    std::printf("  [能量守恒] Σ mask1..9 与 1 的最大偏差 = %.2e  %s\n",
+    std::printf("  [能量守恒] Σ mask1..9 + perc 与 1 的最大偏差 = %.2e  %s\n",
                 maxSumErr, maxSumErr < 1e-5f ? "[通过]" : "[失败]");
-    std::printf("  [deno_th==0 特例] gate=1, Band9→0, ΣBand1..8→1  %s\n",
+    std::printf("  [deno_th==0 特例] gate=1, Band9→0, ΣBand1..8→harm  %s\n",
                 gateOneOk ? "[通过]" : "[失败]");
     return (maxSumErr < 1e-5f && gateOneOk) ? 0 : 1;
 }

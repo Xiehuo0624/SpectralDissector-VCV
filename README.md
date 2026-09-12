@@ -1,8 +1,9 @@
 # Spectral Dissector
 
-VCV Rack 2 module — a high-fidelity port of **Spectral Dissector 26.08.13 (Max for Live)** by Xiehuo.
+VCV Rack 2 module — a high-fidelity port of **Spectral Dissector (Max for Live)** by Xiehuo, tracking the
+**26.09.12** algorithm revision (26.08.13 baseline + percussion subtraction from Bands 1–9).
 
-A real-time 10-band spectral dissector: 4096-point STFT by default (Hann, hop 1024, 4x overlap), zero-latency per-bin HPSS, cepstral noise-floor envelope, and cascade masks split the input into 8 harmonic layers (Band 1–8), noise (Band 9), and percussive content (Band 10). The FFT window size can be switched from the right-click menu (1024 / 2048 / 4096 / 8192; still Hann, 4x overlap). Default parameter behavior is verified sample-exact against the 26.08.13 golden model. Original Max for Live device page: https://caohaoxuan.com/project-template.html?project=spectral-dissector
+A real-time 10-band spectral dissector: 4096-point STFT by default (Hann, hop 1024, 4x overlap), zero-latency per-bin HPSS, cepstral noise-floor envelope, and cascade masks split the input into 8 harmonic layers (Band 1–8), the gated residual (Band 9), and percussive content (Band 10). **Percussive content is subtracted from Bands 1–9** (`× (1 − perc_mask)`, 26.09.12), so Band 9 no longer duplicates Band 10; per bin `Σ band_mask[1..9] + perc_mask = 1` and per sample `Σ(band1..9) + Band 10 = input`. The FFT window size can be switched from the right-click menu (1024 / 2048 / 4096 / 8192; still Hann, 4x overlap). Default parameter behavior is verified sample-exact against the golden model. Original Max for Live device page: https://caohaoxuan.com/project-template.html?project=spectral-dissector
 
 ## I/O
 
@@ -52,4 +53,5 @@ See `CHANGELOG.md`.
 
 GPL-3.0-or-later. See `LICENSE` for the full GPLv3 text.
 
-Original device reference: Spectral Dissector 26.08.13 (Max for Live), by the same author.
+Original device reference: Spectral Dissector 26.09.12 (Max for Live; 26.08.13 baseline plus the
+percussion-subtraction revision), by the same author.

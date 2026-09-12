@@ -187,13 +187,14 @@ void DspEngine::process(float inL, float inR,
     }
 
     // ---- 逐样本输出（与 golden SpectralSeparator::process 同构）----
-    // Dry: (N+latency) 样本延迟 + dry 增益（默认 1, 2026-08-18 R2 用户定稿;
-    // 延迟与 band 通路一致 ⇒ Dry 与 MIX 同相位; 增益同延迟 latency_）
+    // Dry: (N−1+latency) 样本延迟 + dry 增益（默认 1, 2026-08-18 R2 用户定稿;
+    // 2026-09-13 用户批准: 延迟与 band/Mix 通路**逐样本一致**（4186 @4096）
+    // ⇒ Dry 与 MIX 同相位, Dry − MIX 可做真正的 null; 见 docs/15）
     float dl = dryDelayL_[dryDelayIdx_];
     float dr = dryDelayR_[dryDelayIdx_];
     dryDelayL_[dryDelayIdx_] = inL;
     dryDelayR_[dryDelayIdx_] = inR;
-    dryDelayIdx_ = (dryDelayIdx_ + 1) % (fftSize_ + latency_);
+    dryDelayIdx_ = (dryDelayIdx_ + 1) % (fftSize_ - 1 + latency_);
     if (outDryL) *outDryL = dl * dryGain;
     if (outDryR) *outDryR = dr * dryGain;
 
@@ -269,15 +270,17 @@ void DspEngine::runFrameStep(int step)
         int k0 = s * kBinSlice;
         int k1 = std::min(k0 + kBinSlice, numBins_);
         const float* env = cepstrum_.getEnv();
+        // 26.09.12: 传入同一帧已算好的 perc_mask（HpssCore 步先于本步），
+        // 由 MaskGen 在掩膜上统一扣除 Perc —— 与 Max fft2.maxpat obj-40 同构。
         // P5.2 (D11): 同切片顺带写分析仪显示缓冲
         //   specDisp_[specBack_][b][k] = masks[b][k] × |X[k]|（共享谱
-        //   mag_raw 口径; b=0..8 → Band1..9, b=9 → Perc 掩膜）。
+        //   mag_raw 口径; b=0..8 → Band1..9（已扣 Perc）, b=9 → Perc 掩膜）。
         // 逐 bin 各 10 次乘法, 摊分在既有切片步内 —— 不新增帧子任务。
         const float* magL = analysis_.getMagL();
         const float* magR = analysis_.getMagR();
         for (int k = k0; k < k1; ++k) {
             float m[9];
-            maskGen_.processBin(harmRaw_[k], env[k], k, p_, m);
+            maskGen_.processBin(harmRaw_[k], env[k], k, p_, percMask_[k], m);
             for (int b = 0; b < 9; ++b)
                 masks_[b][k] = m[b];
             float magRaw = 0.5f * (magL[k] + magR[k]);

@@ -253,7 +253,9 @@ int main()
         for (int frame = 0; frame < 500; ++frame) {
             for (int k = 0; k < sd::kNumBins; ++k) {
                 float masksN[9], masksO[10];
-                mg.processBin(mag[k], env[k], k, pn, masksN);
+                // 26.09.12: 本对照只比 Δ3 (legacy vs 26.08.13 的 gate 语义),
+                // 传 percMask=0 ⇒ harm_mask=1 ⇒ 与 26.08.13 掩膜逐位一致。
+                mg.processBin(mag[k], env[k], k, pn, 0.0f, masksN);
                 gd.processBin(mag[k], env[k], k, po, masksO);
                 if (frame == 499) {
                     if (k == 0) {

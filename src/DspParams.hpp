@@ -41,7 +41,8 @@ constexpr float kSpesize      = (float)kNumBins;     // 2049 (fftinfo~ 出口 2)
 // ---------- 输出端配置（P2 尾声, reference/Params.h）----------
 constexpr int   kNumBands     = 10;          // Band1..8 + Band9(噪声) + Band10(打击)
 constexpr double kGateFadeMs  = 100.0;       // output_gate 淡入淡出时长 (ms)
-constexpr int   kDryDelay     = kFFTSize;    // Dry 延迟对齐 (SpectralSeparator.h kDryDelay)
+constexpr int   kDryDelay     = kFFTSize - 1; // 2026-09-13 用户批准: 与 band 通路对齐
+                                             // （golden kDryDelay 亦改为 N−1; docs/15）
 
 // ---------- P5.1 增量（D9/D10）----------
 constexpr int   kNumCv        = 8;           // Threshold/Spacing/Focus/Gate/Blur/Perc/Detail/Tilt

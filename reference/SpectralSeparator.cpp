@@ -94,7 +94,7 @@ void SpectralSeparator::processFrame(const Params& p)
     // ============ MaskGen (Band1..8 + 噪声) + 重建 ============
     for (int k = 0; k < kNumBins; ++k) {
         float masks[9];
-        maskGen.processBin(harmRaw[k], env[k], k, p, masks);
+        maskGen.processBin(harmRaw[k], env[k], k, p, percMask[k], masks);
         for (int b = 0; b < 9; ++b)              // 帧级导出 (P2 第二阶段对拍)
             bandMask[b][k] = masks[b];
 

@@ -51,7 +51,7 @@ void MaskGen::reset()
 }
 
 void MaskGen::processBin(float magHarmRaw, float envRaw, int binIdx,
-                         const DspParams& p, float outMasks[9])
+                         const DspParams& p, float percMaskIn, float outMasks[9])
 {
     State& st = states_[binIdx];
 
@@ -103,6 +103,18 @@ void MaskGen::processBin(float magHarmRaw, float envRaw, int binIdx,
 
     // Out 9: 纯粹的降噪拦截杂声
     outMasks[8] = 1.0f - denoise_gate_smooth;
+
+    // ========================================================
+    // ★26.09.12 修正（权威源: Spectral Dissector 26.09.12/patchs/fft2.maxpat
+    //   obj-40; 规格 docs/13）: Band1..9 必须扣除 Perc。
+    //   harm_mask = 1 − clamp(perc_mask, 0, 1)（"同一帧" 的 perc_mask）
+    //   ⇒ Σ out1..9 = harm_mask, + perc_mask = 1（逐 bin）
+    //   ⇒ Σ band1..9 + bandP = 原始输入（逐样本）
+    //   只用当前帧已有掩膜, 不新增 FFT / 前视延迟（指南 §0 第 4 条）。
+    // ========================================================
+    const float harm_mask = 1.0f - clamp01(percMaskIn);
+    for (int b = 0; b < 9; ++b)
+        outMasks[b] *= harm_mask;
 }
 
 } // namespace sdrack
