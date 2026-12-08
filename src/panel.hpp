@@ -222,7 +222,7 @@ struct ThemedKnob : app::Knob {
 	// 归一化 0..1（与指针角度的绘制同源）。修复 2026-08-17 用户反馈
 	// "指针角度与范围不匹配"：此前用 getValue()（显示值域, 如 Threshold
 	// −70..12、Gain 0..1.5）直接当 0..1 用 ⇒ 指针角度错位甚至越界。
-	float norm() {
+	virtual float norm() {
 		return sdpanel::paramNorm(getParamQuantity());
 	}
 
@@ -256,6 +256,69 @@ struct ThemedKnob : app::Knob {
 		nvgStrokeWidth(vg, 1.2f);
 		nvgLineCap(vg, NVG_ROUND);
 		nvgStroke(vg);
+	}
+};
+
+// ---------- 对数 taper 旋钮（2026-11-07 用户方案 B：Blur 单旋钮 + 对数行程） ----------
+// 仅改变"旋钮行程 ↔ 参数值"的映射（指针位置 / 拖拽 / 滚轮手感）：
+//   参数存档值、默认值、CV 语义保持物理值不变（Blur: 0.001..0.5，默认 0.05）。
+// 映射 norm = log(v/min) / log(max/min)：默认 0.05 → 约 63% 行程；
+// 0.001..0.2 的有用区间均匀分布（线性映射时默认只占 10% 行程）。
+struct ThemedLogKnob : ThemedKnob {
+	float logNormOf(float v) {
+		auto* pq = getParamQuantity();
+		float mn = pq ? pq->getMinValue() : 0.001f;
+		float mx = pq ? pq->getMaxValue() : 0.5f;
+		if (!(mx > mn))
+			return 0.0f;
+		return std::log(math::clamp(v, mn, mx) / mn) / std::log(mx / mn);
+	}
+
+	float valueOfNorm(float n) {
+		auto* pq = getParamQuantity();
+		float mn = pq ? pq->getMinValue() : 0.001f;
+		float mx = pq ? pq->getMaxValue() : 0.5f;
+		return mn * std::pow(mx / mn, math::clamp(n, 0.0f, 1.0f));
+	}
+
+	float norm() override {
+		auto* pq = getParamQuantity();
+		return logNormOf(pq ? pq->getValue() : 0.0f);
+	}
+
+	// 2026-11-07 修复：拖拽必须以“当前参数值”为基准做相对增量。
+	// 之前用 onDragStart 缓存的 dragNorm_ 作为绝对位置，双击重置（Rack 在第二次按下时
+	// 先发 DragStart 再发 DoubleClick → 参数被 reset 到默认）后，只要再来一个轻微
+	// DragMove 就会按旧缓存把值写回去，导致“双击无法回到默认”。改为相对当前值后，
+	// 双击重置可以保持（与 Rack 标准 Knob 行为一致）。
+	void onDragMove(const DragMoveEvent& e) override {
+		auto* pq = getParamQuantity();
+		if (!pq)
+			return;
+		// DragMoveEvent 没有 mods 字段（Rack 2.6 SDK），从 Window 取当前修饰键
+		int mods = APP->window ? APP->window->getMods() : 0;
+		float mul = 1.0f;
+		if (mods & RACK_MOD_CTRL)
+			mul *= 0.1f;
+		if (mods & RACK_MOD_SHIFT)
+			mul *= 5.0f;
+		float n = norm() - e.mouseDelta.y * 0.005f * speed * mul;
+		pq->setValue(valueOfNorm(math::clamp(n, 0.0f, 1.0f)));
+	}
+
+	void onHoverScroll(const HoverScrollEvent& e) override {
+		auto* pq = getParamQuantity();
+		if (!pq)
+			return;
+		float n = math::clamp(norm() + e.scrollDelta.y * 0.05f, 0.0f, 1.0f);
+		pq->setValue(valueOfNorm(n));
+		e.consume(this);
+	}
+
+	// 双击重置由 ParamWidget::onDoubleClick → resetAction() 完成（参数回到默认 0.05）；
+	// 这里额外把工具提示/内部状态清空，保证后续拖拽从默认值继续。
+	void onDoubleClick(const DoubleClickEvent& e) override {
+		ParamWidget::onDoubleClick(e);
 	}
 };
 

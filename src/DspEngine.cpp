@@ -13,6 +13,7 @@
 #include "DspEngine.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace sdrack {
 
@@ -60,6 +61,7 @@ void DspEngine::prepare(double sampleRate)
 
     harmRaw_.assign(kMaxBins, 0.0f);
     percMask_.assign(kMaxBins, 0.0f);
+    hpssMix_.assign(kMaxBins, 1.0f);   // 2.6.0 Lite: HPSS on/off 平滑初值 = on
     for (int b = 0; b < 9; ++b)
         masks_[b].assign(kMaxBins, 0.0f);
     for (int b = 0; b < kNumBands; ++b) {
@@ -68,8 +70,10 @@ void DspEngine::prepare(double sampleRate)
     }
     tmpL_.assign(kMaxHop, 0.0f);
     tmpR_.assign(kMaxHop, 0.0f);
-    dryDelayL_.assign(kMaxFFTSize + kMaxScheduleLatency, 0.0f);
-    dryDelayR_.assign(kMaxFFTSize + kMaxScheduleLatency, 0.0f);
+    dryTmpL_.assign(kMaxHop, 0.0f);
+    dryTmpR_.assign(kMaxHop, 0.0f);
+    dryFifoL_.resize(kMaxFFTSize * 2);
+    dryFifoR_.resize(kMaxFFTSize * 2);
 
     configureFftSize(requested);
     prepared_ = true;
@@ -94,6 +98,15 @@ void DspEngine::configureFftSize(int fftSize)
     hop_       = hopForFftSize(fftSize_);
     frameSteps_ = frameStepsForFftSize(fftSize_);
     latency_    = scheduleLatencyForFftSize(fftSize_);
+    // 2.6.0 Lite / 2.8.0 完整模块 PERC 按钮: HPSS on/off 逐 bin 平滑系数
+    // （每帧一阶, 时间常数 τ≈10ms）。hpssOn = true（默认）时 hpssMix 恒为
+    // 1.0 ⇒ 输出逐位不变。
+    {
+        const double frameHz = sampleRate_ / (double)hop_;
+        const double tau = 0.01;
+        float a = (float)(1.0 - std::exp(-1.0 / (tau * frameHz)));
+        hpssAlpha_ = std::fmin(std::fmax(a, 1e-4f), 1.0f);
+    }
 
     analysis_.setFftSize(fftSize_);
     analysis_.reset();
@@ -111,15 +124,15 @@ void DspEngine::configureFftSize(int fftSize)
 
     std::fill(harmRaw_.begin(), harmRaw_.end(), 0.0f);
     std::fill(percMask_.begin(), percMask_.end(), 0.0f);
+    std::fill(hpssMix_.begin(), hpssMix_.end(), 1.0f);   // HPSS on/off 平滑复位为 on
     for (int b = 0; b < 9; ++b)
         std::fill(masks_[b].begin(), masks_[b].end(), 0.0f);
     for (int b = 0; b < kNumBands; ++b) {
         fifoL_[b].reset();
         fifoR_[b].reset();
     }
-    dryDelayIdx_ = 0;
-    std::fill(dryDelayL_.begin(), dryDelayL_.end(), 0.0f);
-    std::fill(dryDelayR_.begin(), dryDelayR_.end(), 0.0f);
+    dryFifoL_.reset();
+    dryFifoR_.reset();
 
     // gate 增益延迟线播种 0（golden 增益 t<0 恒 0）; dry 增益延迟线
     // 按当前初始态播种（t<0 即当前参数, docs/06 §6）
@@ -187,20 +200,21 @@ void DspEngine::process(float inL, float inR,
     }
 
     // ---- 逐样本输出（与 golden SpectralSeparator::process 同构）----
-    // Dry: (N−1+latency) 样本延迟 + dry 增益（默认 1, 2026-08-18 R2 用户定稿;
-    // 2026-09-13 用户批准: 延迟与 band/Mix 通路**逐样本一致**（4186 @4096）
-    // ⇒ Dry 与 MIX 同相位, Dry − MIX 可做真正的 null; 见 docs/15）
-    float dl = dryDelayL_[dryDelayIdx_];
-    float dr = dryDelayR_[dryDelayIdx_];
-    dryDelayL_[dryDelayIdx_] = inL;
-    dryDelayR_[dryDelayIdx_] = inR;
-    dryDelayIdx_ = (dryDelayIdx_ + 1) % (fftSize_ - 1 + latency_);
+    // Dry（2026-11-02 M4L 对齐）: 与 band 同源的 10 band 重建和（全谱
+    // mask=1，Nyquist 与 band 一样为 0），经同一 2N fifo 延迟；dry 增益
+    // 仍延迟 latency_ 样本（输出流整体延迟，docs/06 §6）。因此 Dry 与
+    // MIX 在默认 gate/gain 下是真正的逐样本 null（宽带亦然）。
+    float dl = dryFifoL_.pop();
+    float dr = dryFifoR_.pop();
     if (outDryL) *outDryL = dl * dryGain;
     if (outDryR) *outDryR = dr * dryGain;
 
     // band: fifo 出样 × OutputGate（增益延迟 latency_ 样本后应用）
     // P5.1 (D9): 再 × bandGain（per-band 音量, 默认 1.0 → 逐位无影响;
     // 无 golden 基线, 不随延迟线, 作用于 OutputGate 之后; Dry 不加）
+    // 2.7.0 VCV 扩展: b>=7 再 × off[b] 输出电平 trim（Band8/Noise/Perc,
+    // dB → 线性 = 10^(dB/20)）。默认 0 时整段跳过 ⇒ 默认路径逐位不变;
+    // 不进调度、不新增帧子任务（kScheduleLatency 不变）。
     for (int b = 0; b < kNumBands; ++b) {
         float l = fifoL_[b].pop();
         float r = fifoR_[b].pop();
@@ -210,6 +224,11 @@ void DspEngine::process(float inL, float inR,
         r *= g;
         l *= p_.bandGain[b];
         r *= p_.bandGain[b];
+        if (b >= 7 && p_.off[b] != 0.0f) {
+            float trim = std::pow(10.0f, p_.off[b] * 0.05f);   // dB → 线性
+            l *= trim;
+            r *= trim;
+        }
         if (outBandL && outBandL[b]) *outBandL[b] = l;
         if (outBandR && outBandR[b]) *outBandR[b] = r;
     }
@@ -218,12 +237,23 @@ void DspEngine::process(float inL, float inR,
 
 void DspEngine::pullFrameOutputs()
 {
-    // 与 golden processFrame 尾部一致: 每 band pull hop_ → fifo
+    // 与 golden processFrame 尾部一致: 每 band pull hop_ → fifo。
+    // 2026-11-02: 同时累加 10 个 band 的重建和作为 Dry（全谱 mask=1）。
+    // mask 和恒为 1 ⇒ 该和 = 原始输入的全谱重建（Nyquist 置零），
+    // 与 M4L 最新版把 Dry 接回 pfft~ 的行为一致。
+    std::fill(dryTmpL_.begin(), dryTmpL_.begin() + hop_, 0.0f);
+    std::fill(dryTmpR_.begin(), dryTmpR_.begin() + hop_, 0.0f);
     for (int b = 0; b < kNumBands; ++b) {
         synths_[b].pullSamples(tmpL_.data(), tmpR_.data(), hop_);
+        for (int i = 0; i < hop_; ++i) {
+            dryTmpL_[i] += tmpL_[i];
+            dryTmpR_[i] += tmpR_[i];
+        }
         fifoL_[b].push(tmpL_.data(), hop_);
         fifoR_[b].push(tmpR_.data(), hop_);
     }
+    dryFifoL_.push(dryTmpL_.data(), hop_);
+    dryFifoR_.push(dryTmpR_.data(), hop_);
     // P5.2 (D11): 帧收尾发布分析仪显示帧（release store; 显示层 acquire 读）
     specFront_.store(specBack_, std::memory_order_release);
     specBack_ ^= 1;
@@ -256,16 +286,27 @@ void DspEngine::runFrameStep(int step)
         for (int k = k0; k < k1; ++k) {
             float magRaw = 0.5f * (magL[k] + magR[k]);
             hpss_.processBin(magRaw, k, p_, harmRaw_[k], percMask_[k]);
+            // 2.6.0 Lite: HPSS on/off 旁路 —— 逐 bin 每帧一阶平滑。
+            // hpssOn=true（默认/完整模块）时 hpssMix 恒 1.0 ⇒ 下面两行是
+            // 精确恒等（×1 不变, +magRaw×0 = +0）⇒ 既有输出逐位不变。
+            // off: 谐波路径 = 本帧原始幅值（不做 hist mix）、perc 掩膜 = 0。
+            float target = p_.hpssOn ? 1.0f : 0.0f;
+            float& m = hpssMix_[k];
+            m += hpssAlpha_ * (target - m);
+            harmRaw_[k] = harmRaw_[k] * m + magRaw * (1.0f - m);
+            percMask_[k] *= m;
         }
         return;
     }
     if (step < mask0) {
-        // Cepstrum（基于 HPSS 谐波幅度, Δ2）
+        // Cepstrum（基于 HPSS 谐波幅度, Δ2; 26.11.08: LOWPASS lifter）
         cepstrum_.runFrameStep(step - cep0, harmRaw_.data(), p_.detail);
         return;
     }
     if (step < synth0) {
-        // MaskGen 逐 bin → 掩膜 out1..9
+        // MaskGen 逐 bin → 掩膜 out1..9（26.11.08 全链: 去噪门/Stability 平滑/
+        // 锚定/对数梯子/±1bin 膨胀/级联/×gate×harm_mask）。bin 0 内做帧头动作
+        // （参数快照 + 锚定更新 + parity 翻转），不新增帧子任务。
         int s  = step - mask0;
         int k0 = s * kBinSlice;
         int k1 = std::min(k0 + kBinSlice, numBins_);

@@ -1,25 +1,31 @@
-# If RACK_DIR is not defined when calling the Makefile, default to two directories above
-RACK_DIR ?= ../..
+# Spectral Dissector — VCV Library release tree (repo root layout)
+# Copyright (C) 2026 Xiehuo — GPL-3.0-or-later
+#
+# The Library build passes RACK_DIR. Locally: make RACK_DIR=../sdk
+#
+# SD_LIBRARY_FULL_ONLY makes init() register exactly the two models listed in
+# plugin.json (full module + EXP). Rack requires a 1:1 match between runtime
+# models and the manifest; the Lite modules stay in src/ but are not registered
+# and not listed here (they are development/source-only modules).
+RACK_DIR ?= ../sdk
 
-# FLAGS will be passed to both the C and C++ compiler
 FLAGS +=
 CFLAGS +=
 CXXFLAGS +=
 
-# Careful about linking to shared libraries, since you can't assume much about the user's environment and library search path.
-# Static libraries are fine, but they should be added to this plugin's build system.
+# IEEE-safe FP: keep the shipped binary's floating-point semantics aligned with
+# the golden-model A/B test builds (Rack's default adds -funsafe-math-optimizations).
+EXTRA_FLAGS += -fno-unsafe-math-optimizations
+# Register only the two Library modules (see header comment above).
+EXTRA_FLAGS += -DSD_LIBRARY_FULL_ONLY
+
 LDFLAGS +=
 
-# Add .cpp files to the build
 SOURCES += $(wildcard src/*.cpp)
 
-# Add files to the ZIP package when running `make dist`
-# The compiled plugin and "plugin.json" are automatically added.
 DISTRIBUTABLES += res
 DISTRIBUTABLES += $(wildcard LICENSE*)
 DISTRIBUTABLES += $(wildcard README*)
 DISTRIBUTABLES += $(wildcard CHANGELOG*)
-DISTRIBUTABLES += $(wildcard presets)
 
-# Include the Rack plugin Makefile framework
 include $(RACK_DIR)/plugin.mk

@@ -4,9 +4,9 @@ sdk/
 dep/
 *.o
 *.dylib
+*.so
+*.dll
 *.dSYM/
 .DS_Store
-
-# Python caches (tools/*.py)
 __pycache__/
 *.pyc

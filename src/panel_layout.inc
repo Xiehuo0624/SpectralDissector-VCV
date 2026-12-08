@@ -44,7 +44,7 @@ addParam(createParamCentered<sdpanel::ThemedKnob>(mm2px(Vec(279.0f, 16.0f)), mod
 	addParam(w);
 }
 addInput(createInputCentered<sdpanel::ThemedPort>(mm2px(Vec(279.0f, 48.0f)), module, SpectralDissectorModule::INPUT_CV_GATE));
-addParam(createParamCentered<sdpanel::ThemedKnob>(mm2px(Vec(243.0f, 16.0f)), module, SpectralDissectorModule::PARAM_BLUR));
+addParam(createParamCentered<sdpanel::ThemedLogKnob>(mm2px(Vec(243.0f, 16.0f)), module, SpectralDissectorModule::PARAM_BLUR));
 {
 	auto* w = createParam<sdpanel::ThemedKnob>(mm2px(Vec(243.0f, 32.0f)), module, SpectralDissectorModule::PARAM_CVATT_BLUR);
 	w->box.size = mm2px(Vec(7.5f, 7.5f));
@@ -68,8 +68,9 @@ addParam(createParamCentered<sdpanel::ThemedKnob>(mm2px(Vec(297.0f, 16.0f)), mod
 	addParam(w);
 }
 addInput(createInputCentered<sdpanel::ThemedPort>(mm2px(Vec(297.0f, 48.0f)), module, SpectralDissectorModule::INPUT_CV_DETAIL));
+addParam(createParamCentered<sdpanel::ThemedSwitch>(mm2px(Vec(315.0f, 48.0f)), module, SpectralDissectorModule::PARAM_CEPSTRUM));
 addParam(createParamCentered<sdpanel::ThemedKnob>(mm2px(Vec(315.0f, 16.0f)), module, SpectralDissectorModule::PARAM_RISE_MS));
-addParam(createParamCentered<sdpanel::ThemedKnob>(mm2px(Vec(315.0f, 32.0f)), module, SpectralDissectorModule::PARAM_FALL_MS));
+addParam(createParamCentered<sdpanel::ThemedSwitch>(mm2px(Vec(315.0f, 32.0f)), module, SpectralDissectorModule::PARAM_PERC_ON));
 {
 	auto* w = createParam<sdpanel::ThemedFader>(mm2px(Vec(153.0f, 31.0f)), module, SpectralDissectorModule::PARAM_THRESHOLD);
 	w->box.size = mm2px(Vec(10.0f, 46.0f));
@@ -258,6 +259,12 @@ addOutput(createOutputCentered<sdpanel::ThemedPort>(mm2px(Vec(243.0f, 118.5f)), 
 }
 addOutput(createOutputCentered<sdpanel::ThemedPort>(mm2px(Vec(261.0f, 118.5f)), module, SpectralDissectorModule::OUTPUT_B7));
 {
+	auto* w = createParam<sdpanel::ThemedKnob>(mm2px(Vec(279.0f, 64.0f)), module, SpectralDissectorModule::PARAM_OFF8);
+	w->box.size = mm2px(Vec(7.5f, 7.5f));
+	w->box.pos = w->box.pos.minus(w->box.size.div(2.0f));
+	addParam(w);
+}
+{
 	auto* w = createParam<sdpanel::ThemedFader>(mm2px(Vec(279.0f, 89.0f)), module, SpectralDissectorModule::PARAM_GAIN8);
 	w->box.size = mm2px(Vec(10.0f, 40.0f));
 	w->box.pos = w->box.pos.minus(w->box.size.div(2.0f));
@@ -272,6 +279,12 @@ addOutput(createOutputCentered<sdpanel::ThemedPort>(mm2px(Vec(261.0f, 118.5f)), 
 }
 addOutput(createOutputCentered<sdpanel::ThemedPort>(mm2px(Vec(279.0f, 118.5f)), module, SpectralDissectorModule::OUTPUT_B8));
 {
+	auto* w = createParam<sdpanel::ThemedKnob>(mm2px(Vec(297.0f, 64.0f)), module, SpectralDissectorModule::PARAM_OFF9);
+	w->box.size = mm2px(Vec(7.5f, 7.5f));
+	w->box.pos = w->box.pos.minus(w->box.size.div(2.0f));
+	addParam(w);
+}
+{
 	auto* w = createParam<sdpanel::ThemedFader>(mm2px(Vec(297.0f, 89.0f)), module, SpectralDissectorModule::PARAM_GAIN9);
 	w->box.size = mm2px(Vec(10.0f, 40.0f));
 	w->box.pos = w->box.pos.minus(w->box.size.div(2.0f));
@@ -285,6 +298,12 @@ addOutput(createOutputCentered<sdpanel::ThemedPort>(mm2px(Vec(279.0f, 118.5f)), 
 	addChild(w);
 }
 addOutput(createOutputCentered<sdpanel::ThemedPort>(mm2px(Vec(297.0f, 118.5f)), module, SpectralDissectorModule::OUTPUT_B9));
+{
+	auto* w = createParam<sdpanel::ThemedKnob>(mm2px(Vec(315.0f, 64.0f)), module, SpectralDissectorModule::PARAM_OFF10);
+	w->box.size = mm2px(Vec(7.5f, 7.5f));
+	w->box.pos = w->box.pos.minus(w->box.size.div(2.0f));
+	addParam(w);
+}
 {
 	auto* w = createParam<sdpanel::ThemedFader>(mm2px(Vec(315.0f, 89.0f)), module, SpectralDissectorModule::PARAM_GAIN10);
 	w->box.size = mm2px(Vec(10.0f, 40.0f));
@@ -327,8 +346,18 @@ addOutput(createOutputCentered<sdpanel::ThemedPort>(mm2px(Vec(315.0f, 118.5f)), 
 	lw->center = false;
 	lw->dim = true;
 	lw->module = module;
-	lw->box.pos = mm2px(Vec(65.5f, 4.397f));
+	lw->box.pos = mm2px(Vec(65.6f, 4.397f));
 	lw->box.size = mm2px(Vec(15.213f, 5.08f));
+	addChild(lw);
+}
+{
+	auto* lw = new sdpanel::LabelWidget;
+	lw->text = "NOISE";
+	lw->fontSize = 7.0f;
+	lw->center = true;
+	lw->module = module;
+	lw->box.pos = mm2px(Vec(310.648f, 49.952f));
+	lw->box.size = mm2px(Vec(8.704f, 3.725f));
 	addChild(lw);
 }
 {
@@ -363,12 +392,12 @@ addOutput(createOutputCentered<sdpanel::ThemedPort>(mm2px(Vec(315.0f, 118.5f)), 
 }
 {
 	auto* lw = new sdpanel::LabelWidget;
-	lw->text = "PERC";
+	lw->text = "FOCUS";
 	lw->fontSize = 7.0f;
 	lw->center = true;
 	lw->module = module;
-	lw->box.pos = mm2px(Vec(257.383f, 3.952f));
-	lw->box.size = mm2px(Vec(7.234f, 3.725f));
+	lw->box.pos = mm2px(Vec(256.648f, 3.952f));
+	lw->box.size = mm2px(Vec(8.704f, 3.725f));
 	addChild(lw);
 }
 {
@@ -383,21 +412,21 @@ addOutput(createOutputCentered<sdpanel::ThemedPort>(mm2px(Vec(315.0f, 118.5f)), 
 }
 {
 	auto* lw = new sdpanel::LabelWidget;
-	lw->text = "RISE";
+	lw->text = "STABILITY";
 	lw->fontSize = 7.0f;
 	lw->center = true;
 	lw->module = module;
-	lw->box.pos = mm2px(Vec(311.383f, 3.952f));
-	lw->box.size = mm2px(Vec(7.234f, 3.725f));
+	lw->box.pos = mm2px(Vec(307.709f, 3.952f));
+	lw->box.size = mm2px(Vec(14.583f, 3.725f));
 	addChild(lw);
 }
 {
 	auto* lw = new sdpanel::LabelWidget;
-	lw->text = "FALL";
+	lw->text = "PERC";
 	lw->fontSize = 7.0f;
 	lw->center = true;
 	lw->module = module;
-	lw->box.pos = mm2px(Vec(311.383f, 37.452f));
+	lw->box.pos = mm2px(Vec(311.383f, 34.452f));
 	lw->box.size = mm2px(Vec(7.234f, 3.725f));
 	addChild(lw);
 }
@@ -413,12 +442,12 @@ addOutput(createOutputCentered<sdpanel::ThemedPort>(mm2px(Vec(315.0f, 118.5f)), 
 }
 {
 	auto* lw = new sdpanel::LabelWidget;
-	lw->text = "FOCUS";
+	lw->text = "B.SHARP";
 	lw->fontSize = 7.0f;
 	lw->center = true;
 	lw->module = module;
-	lw->box.pos = mm2px(Vec(169.648f, 3.952f));
-	lw->box.size = mm2px(Vec(8.704f, 3.725f));
+	lw->box.pos = mm2px(Vec(168.178f, 3.952f));
+	lw->box.size = mm2px(Vec(11.643f, 3.725f));
 	addChild(lw);
 }
 {

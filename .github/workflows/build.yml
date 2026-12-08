@@ -1,0 +1,63 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-unix:
+    name: build (${{ matrix.sdk }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15,     sdk: mac-arm64 }
+          - { os: macos-15-intel, sdk: mac-x64 }
+          - { os: ubuntu-22.04, sdk: lin-x64 }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y jq
+
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: brew install jq
+
+      - name: Download Rack SDK
+        shell: bash
+        run: |
+          curl -fsSL -o Rack-SDK.zip "https://vcvrack.com/downloads/Rack-SDK-2.6.6-${{ matrix.sdk }}.zip"
+          unzip -q Rack-SDK.zip
+          echo "RACK_DIR=$PWD/Rack-SDK" >> "$GITHUB_ENV"
+
+      - name: Build
+        shell: bash
+        run: make -j"$(getconf _NPROCESSORS_ONLN)" RACK_DIR="$RACK_DIR"
+
+  build-windows:
+    name: build (win-x64)
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: make unzip curl jq mingw-w64-x86_64-gcc
+
+      - name: Download Rack SDK
+        run: |
+          curl -fsSL -o Rack-SDK.zip "https://vcvrack.com/downloads/Rack-SDK-2.6.6-win-x64.zip"
+          unzip -q Rack-SDK.zip
+          echo "RACK_DIR=$PWD/Rack-SDK" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: make -j"$(nproc)" RACK_DIR="$RACK_DIR"
